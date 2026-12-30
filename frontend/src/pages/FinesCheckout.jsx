@@ -3,6 +3,28 @@ import { CreditCard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../utils/api';
 
+// Dynamically loads Razorpay checkout.js if it wasn't loaded on initial page load
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)));
+      existing.addEventListener('error', () => resolve(false));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 // Overdue fines table with Razorpay checkout and staff waive action
 export default function FinesCheckout() {
   const { user, refreshProfile } = useAuth();
@@ -35,8 +57,9 @@ export default function FinesCheckout() {
         method: 'POST',
       });
 
-      if (!window.Razorpay) {
-        throw new Error('Razorpay checkout script failed to load.');
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Razorpay checkout script failed to load. Please check your internet or disable ad-blocker.');
       }
 
       const options = {
